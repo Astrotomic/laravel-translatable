@@ -1149,4 +1149,22 @@ final class TranslatableTest extends TestCase
         $this->assertDatabaseHas('vegetables', ['identity' => $vegetable->identity]);
         $this->assertDatabaseHas('vegetable_translations', ['vegetable_identity' => $vegetable->identity]);
     }
+
+    #[Test]
+    public function it_does_not_insert_an_empty_new_translation_on_save(): void
+    {
+        $country = new Country;
+        $country->code = 'BE';
+        $country->translateOrNew('en')->name = 'Belgium';
+        $country->save();
+
+        // Touching a missing locale creates an in-memory translation with
+        // no values; saving the model again (as restore() does) must not
+        // try to insert it (country_translations.name is NOT NULL).
+        $country->translateOrNew('fr');
+        $country->save();
+
+        Assert::assertSame(1, CountryTranslation::count());
+        Assert::assertSame(0, CountryTranslation::where('locale', 'fr')->count());
+    }
 }

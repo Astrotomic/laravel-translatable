@@ -370,6 +370,17 @@ trait Translatable
         return count($dirtyAttributes) > 0;
     }
 
+    protected function isEmptyTranslation(Model $translation): bool
+    {
+        foreach ($this->translatedAttributes as $attribute) {
+            if (! $this->isEmptyTranslatableAttribute($attribute, $translation->getAttribute($attribute))) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     protected function locale(): string
     {
         if ($this->getDefaultLocale()) {
@@ -388,6 +399,15 @@ trait Translatable
         }
 
         foreach ($this->translations as $translation) {
+            // Never insert a brand-new translation that carries no values:
+            // merely touching a locale (e.g. translateOrNew() for the
+            // current locale, or restoring a soft-deleted model while a
+            // locale is missing) must not create an empty row, which also
+            // fails on NOT NULL translated columns.
+            if (! $translation->exists && $this->isEmptyTranslation($translation)) {
+                continue;
+            }
+
             if ($saved && $this->isTranslationDirty($translation)) {
                 if (! empty($connectionName = $this->getConnectionName())) {
                     $translation->setConnection($connectionName);
